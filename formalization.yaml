@@ -1,13 +1,14 @@
 version: "v0.4"
 project:
-  name: "Divisor counts and a shifted square representation"
+  name: "Exceptional heights in a divisor identity"
   description: >-
-    The number of positive divisors of n²+m² is twice the number of nonnegative
-    solutions of n²−4y(y+m)=x² for n>⌊m²/2⌋ and positive odd m when n and m
-    share no prime congruent to 3 modulo 4. This includes the original
-    MathOverflow conjecture, which restricts the prime factors of m to
-    1 modulo 4. The proof counts Gaussian norm fibers and uses the parity
-    of the coordinates to identify the two representation counts.
+    We resolve MathOverflow 516332 and count the heights where its divisor
+    equality fails. An exact discrepancy formula holds at every height under
+    the no-common-inert-prime hypothesis. Under the original hypotheses on m,
+    the number of distinct failures above a cutoff is estimated by finite
+    quadratic families with an explicit bound on repeated heights. The
+    mathematical note derives an asymptotic in the quadratic range using a
+    separate modular overlap argument.
   authors:
     - "Ranbaixin"
   license: "Apache-2.0"
@@ -15,12 +16,12 @@ project:
     - "Ranbaixin"
 classification:
   arxiv: ["math.NT"]
-  msc2020: ["11A25", "11E25"]
+  msc2020: ["11A25", "11E25", "11H06"]
 sources:
-  - title: "Divisor counts and a shifted square representation"
+  - title: "Exceptional heights in the divisor identity from MathOverflow 516332"
     type: "original-proof"
     relationship: "other"
-    note: "This development presents its proof of the count and the extension to the no-common-prime hypothesis."
+    note: "The accompanying research note derives the exact discrepancy, quantitative exceptional-height estimate, and asymptotic."
   - title: "Number of divisors of n²+m² from number of solutions to n²−4y(y+m)=x²"
     type: "web post"
     relationship: "other"
@@ -42,13 +43,21 @@ sources:
     relationship: "background"
     authors: ["Michael D. Hirschhorn"]
     location: "https://web.maths.unsw.edu.au/~mikeh/webpapers/paper122.pdf"
-    note: "Records Jacobi's classical signed two-square count. The Lean proof derives the needed norm-fiber count in this development."
+    note: "Records Jacobi's classical signed two-square count. The Lean proof derives the needed norm-fiber count."
+  - title: "Über die Gitterpunkte auf konvexen Kurven"
+    type: "article"
+    relationship: "background"
+    authors: ["Vojtěch Jarník"]
+    location: "https://dml.cz/dmlcz/500690"
+    note: "Classical convex lattice-point bounds. The development proves the determinant estimate for the specific hyperbolas of the family intersections."
 related_formalizations: []
 status:
   scope: >-
-    Both selected theorems count all nonnegative integer solutions. The
-    general exact formula and the boundary calculation in the informal
-    note are outside the selected formal statements.
+    The four selected declarations prove the original statement, its weakening,
+    the exact all-height discrepancy and the finite estimate for distinct
+    failures. The modular uniqueness lemma is also checked by Lean. The
+    square-root residue count and the real asymptotic are proved in the
+    accompanying mathematical note.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -57,19 +66,19 @@ automation:
     - method: "agent"
       models: ["OpenAI GPT-6 family"]
       framework: "OpenAI Codex"
-      tool_setup: "Lean 4, Mathlib, independent leanchecker replay, and exact arithmetic checks"
+      tool_setup: "Lean 4, Mathlib, independent leanchecker replay, Comparator, and exact arithmetic checks"
       cost:
         spend_usd: "not tracked"
         hardware: "local x86-64 Linux server"
-      prompting_notes: "Directed novelty review, complete mathematical proof, kernel verification, and Palomar packaging."
+      prompting_notes: "Directed novelty review, mathematical derivation, Lean proof, and exact local verification."
   spend_usd: "not tracked"
-  notes: "Codex developed the derivation, Lean proof, and verification tooling under the maintainer's direction. The exact served model variant was not recorded."
+  notes: "Codex developed the derivation, Lean proofs, and verification tooling under the maintainer's direction. The exact served model variant was not recorded."
 fidelity:
-  divergences: "The original statement is preserved. The second declaration is a separate strengthening on odd m."
+  divergences: "The original integer-pair statement is preserved. Three separate declarations specify the weakened hypothesis, discrepancy and finite count of distinct failures."
 review:
   status: "self-assessed"
   reviewers: []
-  notes: "The original mathematical statement was checked against the source. Independent Lean kernel replay was performed locally. No human peer review is claimed."
+  notes: "The original statement was checked against the source. Independent Lean replay and Comparator cover the submitted proof. Human peer review has not occurred."
 alignment:
   namespace: "Mo516332"
   statements:
@@ -77,10 +86,20 @@ alignment:
       lean: "Mo516332.original_integer_pairs"
       module: "Solution"
       status: "proved"
-      note: "The cardinality ranges over all nonnegative integer pairs."
+      note: "Counts all nonnegative integer solutions."
     - source: "The no-common-prime extension in this development"
       lean: "Mo516332.integer_pairs_of_no_common_inert"
       module: "Solution"
       status: "proved"
-      note: "Only oddness and the absence of a common 3 modulo 4 prime are imposed on the two inputs."
+      note: "Assumes a positive odd m and no common inert prime."
+    - source: "Equation (1) in exceptional-heights.md"
+      lean: "Mo516332.integer_pairs_with_omissions"
+      module: "Solution"
+      status: "proved"
+      note: "Uses natural-number equality with the axis term on the divisor side. Covers every height."
+    - source: "Equation (2) in exceptional-heights.md"
+      lean: "Mo516332.exceptional_height_count"
+      module: "Solution"
+      status: "proved"
+      note: "Bounds the count of distinct failure heights by the family sum and explicit errors."
 acknowledgements: "Mathlib and Lean; user600777 for the original question; that is for the completing-the-square suggestion; Codex for the derivation and formalization."

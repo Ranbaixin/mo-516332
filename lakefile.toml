@@ -21,3 +21,13 @@ moreLeanArgs = ["-DwarningAsError=true", "-DautoImplicit=false", "-DrelaxedAutoI
 name = "Solution"
 roots = ["Solution"]
 moreLeanArgs = ["-DwarningAsError=true", "-DautoImplicit=false", "-DrelaxedAutoImplicit=false"]
+
+[[lean_lib]]
+name = "Conic"
+roots = ["Conic"]
+moreLeanArgs = ["-DwarningAsError=true", "-DautoImplicit=false", "-DrelaxedAutoImplicit=false"]
+
+[[lean_lib]]
+name = "SmallCoordinate"
+roots = ["SmallCoordinate"]
+moreLeanArgs = ["-DwarningAsError=true", "-DautoImplicit=false", "-DrelaxedAutoImplicit=false"]

@@ -3,7 +3,13 @@
   "solution_module": "Solution",
   "theorem_names": [
     "Mo516332.original_integer_pairs",
-    "Mo516332.integer_pairs_of_no_common_inert"
+    "Mo516332.integer_pairs_of_no_common_inert",
+    "Mo516332.integer_pairs_with_omissions",
+    "Mo516332.exceptional_height_count"
   ],
-  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
 }

@@ -2,6 +2,8 @@ module
 
 public import Mathlib.Data.Finset.Prod
 public import Mathlib.Data.Int.Interval
+public import Mathlib.Data.Nat.Sqrt
+public import Mathlib.SetTheory.Cardinal.Finite
 public import Mathlib.Data.Nat.Factorization.Induction
 public import Mathlib.NumberTheory.ArithmeticFunction.Misc
 public import Mathlib.NumberTheory.SumTwoSquares
@@ -284,7 +286,20 @@ private def positiveImag (N : ℕ) : Finset GaussianInt :=
   (oddImag N).filter fun z => 0 < z.im
 
 private def quadrant (N : ℕ) : Finset GaussianInt :=
-  (positiveImag N).filter fun z => 0 < z.re
+  (positiveImag N).filter fun z => 0 ≤ z.re
+
+private def axis (N : ℕ) : Finset GaussianInt :=
+  (positiveImag N).filter fun z => z.re = 0
+
+private theorem mem_axis {N : ℕ} {z : GaussianInt} :
+    z ∈ axis N ↔ z.norm = (N : ℤ) ∧ z.im % 2 = 1 ∧ 0 < z.im ∧ z.re = 0 := by
+  simp [axis, positiveImag, oddImag, mem_circle, and_assoc]
+
+private def clippedQuadrant (n m : ℕ) : Finset GaussianInt :=
+  (quadrant (n ^ 2 + m ^ 2)).filter fun z => (m : ℤ) ≤ z.im
+
+private def omittedQuadrant (n m : ℕ) : Finset GaussianInt :=
+  (quadrant (n ^ 2 + m ^ 2)).filter fun z => z.im < (m : ℤ)
 
 private theorem count_halves {α : Type} {s : Finset α} {P : α → Prop} [DecidablePred P]
     (f : α → α) (hi : Function.Involutive f) (hf : ∀ z ∈ s, f z ∈ s)
@@ -324,31 +339,94 @@ private theorem coord_bounds {n m : ℕ} (hm : m ≠ 0) (hn : m ^ 2 / 2 < n)
   simp only [he, zero_pow (by decide : (2 : ℕ) ≠ 0), zero_add] at hz'
   linarith
 
-private theorem count_quadrant {n m : ℕ} (hm : m ≠ 0) (hn : m ^ 2 / 2 < n) :
-    (oddImag (n ^ 2 + m ^ 2)).card = 4 * (quadrant (n ^ 2 + m ^ 2)).card := by
-  let N := n ^ 2 + m ^ 2
-  have hv : (oddImag N).card = 2 * (positiveImag N).card := by
-    apply count_halves star star_star
-    · intro z hz
-      simp only [oddImag, mem_filter, mem_circle, Zsqrtd.norm_conj, Zsqrtd.im_star] at hz ⊢
-      exact ⟨hz.1, by omega⟩
-    · intro z hz
-      simp only [oddImag, mem_filter] at hz
-      simp only [Zsqrtd.im_star]
-      omega
+private theorem count_positive_imag (N : ℕ) :
+    (oddImag N).card = 2 * (positiveImag N).card := by
+  apply count_halves star star_star
+  · intro z hz
+    simp only [oddImag, mem_filter, mem_circle, Zsqrtd.norm_conj, Zsqrtd.im_star] at hz ⊢
+    exact ⟨hz.1, by omega⟩
+  · intro z hz
+    simp only [oddImag, mem_filter] at hz
+    simp only [Zsqrtd.im_star]
+    omega
+
+private theorem count_nonneg_real (N : ℕ) :
+    (positiveImag N).card + (axis N).card = 2 * (quadrant N).card := by
+  let off := (positiveImag N).filter (fun z => z.re ≠ 0)
+  let right := (positiveImag N).filter (fun z => 0 < z.re)
   let flip (z : GaussianInt) : GaussianInt := ⟨-z.re, z.im⟩
-  have hh : (positiveImag N).card = 2 * (quadrant N).card := by
+  have hright : off.filter (fun z => 0 < z.re) = right := by
+    ext z
+    simp only [off, right, mem_filter]
+    constructor
+    · exact fun h => ⟨h.1.1, h.2⟩
+    · exact fun h => ⟨⟨h.1, ne_of_gt h.2⟩, h.2⟩
+  have hOff : off.card = 2 * right.card := by
+    rw [← hright]
     refine count_halves flip (fun z => by ext <;> simp [flip]) ?_ ?_
     · intro z hz
-      simpa only [positiveImag, oddImag, mem_filter, mem_circle, norm_sum, flip,
-        Zsqrtd.re, Zsqrtd.im, neg_sq] using hz
+      simpa only [off, positiveImag, oddImag, mem_filter, mem_circle, norm_sum, flip,
+        Zsqrtd.re, Zsqrtd.im, neg_sq, neg_ne_zero] using hz
     · intro z hz
-      have hnorm := mem_circle.mp (mem_filter.mp (mem_filter.mp hz).1).1
-      have hne := (coord_bounds hm hn hnorm).2
+      have hne := (mem_filter.mp hz).2
       change 0 < -z.re ↔ ¬ 0 < z.re
       omega
-  change (oddImag N).card = 4 * (quadrant N).card
+  have hAll : (axis N).card + off.card = (positiveImag N).card :=
+    card_filter_add_card_filter_not (s := positiveImag N) (fun z => z.re = 0)
+  have hleft : (quadrant N).filter (fun z => z.re = 0) = axis N := by
+    ext z
+    simp only [quadrant, axis, mem_filter]
+    constructor
+    · exact fun h => ⟨h.1.1, h.2⟩
+    · exact fun h => ⟨⟨h.1, by rw [h.2]⟩, h.2⟩
+  have hright' : (quadrant N).filter (fun z => ¬ z.re = 0) = right := by
+    ext z
+    simp only [quadrant, right, mem_filter]
+    constructor
+    · exact fun h => ⟨h.1.1, lt_of_le_of_ne h.1.2 (Ne.symm h.2)⟩
+    · exact fun h => ⟨⟨h.1, h.2.le⟩, h.2.ne'⟩
+  have hQuad := card_filter_add_card_filter_not (s := quadrant N) (fun z => z.re = 0)
+  rw [hleft, hright'] at hQuad
   omega
+
+private theorem count_axis {N : ℕ} (hN : 0 < N) (hmod : (N : ℤ) % 4 ≠ 0) :
+    (axis N).card = (if N.sqrt ^ 2 = N then 1 else 0) := by
+  let q : GaussianInt := ⟨0, (N.sqrt : ℤ)⟩
+  have unique {z : GaussianInt} (hz : z ∈ axis N) : z = q ∧ N.sqrt ^ 2 = N := by
+    obtain ⟨hnorm, _, hp, hre⟩ := mem_axis.mp hz
+    have hs : z.im ^ 2 = (N : ℤ) := by simpa [norm_sum, hre] using hnorm
+    have hr : (z.im.toNat : ℤ) = z.im := Int.toNat_of_nonneg hp.le
+    have hy : z.im.toNat ^ 2 = N := by
+      exact_mod_cast (show (z.im.toNat : ℤ) ^ 2 = (N : ℤ) by rw [hr, hs])
+    have hq : N.sqrt = z.im.toNat := by rw [← hy, Nat.sqrt_eq']
+    refine ⟨Zsqrtd.ext_iff.mpr ⟨hre, ?_⟩, by rwa [hq]⟩
+    change z.im = (N.sqrt : ℤ)
+    rw [hq, hr]
+  split_ifs with hsq
+  · have hnorm : q.norm = (N : ℤ) := by
+      simp only [q, norm_sum, zero_pow (by decide : (2 : ℕ) ≠ 0), zero_add]
+      exact_mod_cast hsq
+    have hnormmod := norm_mod_four q
+    rw [hnorm] at hnormmod
+    have hodd : q.im % 2 = 1 := by
+      change (N : ℤ) % 4 = (0 : ℤ) % 2 + (N.sqrt : ℤ) % 2 at hnormmod
+      change (N.sqrt : ℤ) % 2 = 1
+      omega
+    have hp : 0 < q.im := by
+      change 0 < (N.sqrt : ℤ)
+      have hi : 0 < N.sqrt := by
+        by_contra! h
+        have hz : N.sqrt = 0 := by omega
+        simp [hz] at hsq
+        omega
+      exact_mod_cast hi
+    have he : axis N = {q} := by
+      ext z
+      rw [mem_singleton]
+      exact ⟨fun hz => (unique hz).1, fun hz => hz ▸ mem_axis.mpr ⟨hnorm, hodd, hp, rfl⟩⟩
+    rw [he, card_singleton]
+  · have he : axis N = ∅ := eq_empty_iff_forall_notMem.mpr fun z hz => hsq (unique hz).2
+    rw [he, card_empty]
 
 private theorem count_odd_orientation {N : ℕ} (hN : ((N : ℤ) % 4) = 1) :
     (circle N).card = 2 * (oddImag N).card := by
@@ -367,12 +445,11 @@ private theorem even_orientation {N : ℕ} (hN : ((N : ℤ) % 4) = 2) :
   rw [mem_circle.mp hz, hN] at he
   omega
 
-private theorem solutions_quadrant {n m : ℕ} (hm : m ≠ 0) (hmOdd : m % 2 = 1)
-    (hn : m ^ 2 / 2 < n) :
-    (solutions n m).card = (quadrant (n ^ 2 + m ^ 2)).card := by
+private theorem solutions_clipped_quadrant {n m : ℕ} (hm : 0 < m) (hmOdd : m % 2 = 1) :
+    (solutions n m).card = (clippedQuadrant n m).card := by
   let f (xy : ℕ × ℕ) : GaussianInt := ⟨xy.1, 2 * (xy.2 : ℤ) + m⟩
   have hmo : (m : ℤ) % 2 = 1 := by exact_mod_cast hmOdd
-  have hmp : 0 < (m : ℤ) := by exact_mod_cast Nat.pos_of_ne_zero hm
+  have hmp : 0 < (m : ℤ) := by exact_mod_cast hm
   refine card_bij (fun xy _ => f xy) ?_ ?_ ?_
   · rintro ⟨x, y⟩ hxy
     have he : (n : ℤ) ^ 2 = (x : ℤ) ^ 2 + 4 * (y : ℤ) * ((y : ℤ) + m) := by
@@ -382,15 +459,13 @@ private theorem solutions_quadrant {n m : ℕ} (hm : m ≠ 0) (hmOdd : m % 2 = 1
       change (x : ℤ) ^ 2 + (2 * (y : ℤ) + m) ^ 2 = ((n ^ 2 + m ^ 2 : ℕ) : ℤ)
       push_cast
       nlinarith
-    have hx := (coord_bounds hm hn hg).2
-    simp only [quadrant, positiveImag, oddImag, mem_filter, mem_circle]
-    refine ⟨⟨⟨hg, ?_⟩, ?_⟩, ?_⟩
+    simp only [clippedQuadrant, quadrant, positiveImag, oddImag, mem_filter, mem_circle]
+    refine ⟨⟨⟨⟨hg, ?_⟩, ?_⟩, Int.natCast_nonneg _⟩, ?_⟩
     · change (2 * (y : ℤ) + m) % 2 = 1
       omega
     · change 0 < 2 * (y : ℤ) + m
       omega
-    · change (x : ℤ) ≠ 0 at hx
-      change 0 < (x : ℤ)
+    · change (m : ℤ) ≤ 2 * (y : ℤ) + m
       omega
   · intro a _ b _ hab
     apply Prod.ext
@@ -401,24 +476,53 @@ private theorem solutions_quadrant {n m : ℕ} (hm : m ≠ 0) (hmOdd : m % 2 = 1
       change 2 * (a.2 : ℤ) + m = 2 * (b.2 : ℤ) + m at h
       omega
   · intro z hz
-    simp only [quadrant, positiveImag, oddImag, mem_filter, mem_circle] at hz
-    obtain ⟨⟨⟨hg, hodd⟩, hiv⟩, hrv⟩ := hz
-    have hr := (coord_bounds hm hn hg).1.1
-    have hrs := pow_le_pow_left₀ (abs_nonneg z.re) hr 2
-    rw [sq_abs] at hrs
+    simp only [clippedQuadrant, quadrant, positiveImag, oddImag, mem_filter, mem_circle] at hz
+    obtain ⟨⟨⟨⟨hg, hodd⟩, _⟩, hrv⟩, hv⟩ := hz
     have he : (n : ℤ) ^ 2 + (m : ℤ) ^ 2 = z.re ^ 2 + z.im ^ 2 := by
       simpa only [Nat.cast_add, Nat.cast_pow] using hg.symm.trans (norm_sum z)
-    have hv : (m : ℤ) ≤ z.im :=
-      le_of_pow_le_pow_left₀ (by decide : (2 : ℕ) ≠ 0) hiv.le (by linarith)
     let x := z.re.toNat
     let y := ((z.im - (m : ℤ)) / 2).toNat
-    have hx : (x : ℤ) = z.re := Int.toNat_of_nonneg hrv.le
+    have hx : (x : ℤ) = z.re := Int.toNat_of_nonneg hrv
     have hy : (y : ℤ) = (z.im - (m : ℤ)) / 2 := Int.toNat_of_nonneg (by omega)
     have hY : 2 * (y : ℤ) + m = z.im := by omega
     refine ⟨(x, y), mem_solutions_iff.mpr ?_, ?_⟩
     · rw [← hx, ← hY] at he
       nlinarith
     · exact Zsqrtd.ext_iff.mpr ⟨hx, hY⟩
+
+private def omitted_quadrant_equiv (n m : ℕ) :
+    ↥(omittedQuadrant n m) ≃ {uv : ℕ × ℕ //
+      uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = n ^ 2 + m ^ 2} :=
+    { toFun := fun z => by
+        have hz := z.2
+        simp only [omittedQuadrant, quadrant, positiveImag, oddImag, mem_filter, mem_circle] at hz
+        obtain ⟨⟨⟨⟨hnorm, hodd⟩, hiv⟩, hrv⟩, hlt⟩ := hz
+        refine ⟨(z.1.re.toNat, z.1.im.toNat), ?_⟩
+        have hr := Int.toNat_of_nonneg hrv
+        have hi := Int.toNat_of_nonneg hiv.le
+        have hsum : z.1.re ^ 2 + z.1.im ^ 2 = ((n ^ 2 + m ^ 2 : ℕ) : ℤ) :=
+          (norm_sum z.1).symm.trans hnorm
+        refine ⟨?_, ?_, ?_⟩
+        · exact_mod_cast (show (z.1.im.toNat : ℤ) < (m : ℤ) by rwa [hi])
+        · exact_mod_cast (show (z.1.im.toNat : ℤ) % 2 = 1 by rwa [hi])
+        · exact_mod_cast (show (z.1.re.toNat : ℤ) ^ 2 + (z.1.im.toNat : ℤ) ^ 2 =
+            ((n ^ 2 + m ^ 2 : ℕ) : ℤ) by rwa [hr, hi])
+      invFun := fun uv => by
+        refine ⟨⟨uv.1.1, uv.1.2⟩, ?_⟩
+        simp only [omittedQuadrant, quadrant, positiveImag, oddImag, mem_filter, mem_circle, norm_sum]
+        exact ⟨⟨⟨⟨by exact_mod_cast uv.2.2.2, by exact_mod_cast uv.2.2.1⟩,
+          by exact_mod_cast (show 0 < uv.1.2 from by have := uv.2.2.1; omega)⟩,
+          Int.natCast_nonneg _⟩, by exact_mod_cast uv.2.1⟩
+      left_inv := fun z => by
+        have hz := z.2
+        simp only [omittedQuadrant, quadrant, positiveImag, oddImag, mem_filter, mem_circle] at hz
+        exact Subtype.ext (Zsqrtd.ext_iff.mpr ⟨Int.toNat_of_nonneg hz.1.2,
+          Int.toNat_of_nonneg hz.1.1.2.le⟩)
+      right_inv := fun uv => by apply Subtype.ext; ext <;> simp }
+private theorem omitted_quadrant_card (n m : ℕ) :
+    (omittedQuadrant n m).card = Nat.card {uv : ℕ × ℕ //
+      uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = n ^ 2 + m ^ 2} := by
+  rw [← Nat.card_congr (omitted_quadrant_equiv n m), Nat.card_eq_finsetCard]
 
 private theorem odd_prime_factors_split {N : ℕ} (hodd : N % 2 = 1)
     (hN : ∀ p, p.Prime → p ∣ N → p % 4 ≠ 3) :
@@ -429,25 +533,21 @@ private theorem odd_prime_factors_split {N : ℕ} (hodd : N % 2 = 1)
   · have h := hN p hp hd
     omega
 
-private theorem count_original {n m : ℕ} (hm : m ≠ 0) (hmOdd : m % 2 = 1)
-    (hN : ∀ p, p.Prime → p ∣ n ^ 2 + m ^ 2 → p % 4 ≠ 3)
-    (hn : m ^ 2 / 2 < n) :
-    (n ^ 2 + m ^ 2).divisors.card = 2 * (solutions n m).card := by
+private theorem norm_mod_four_nat (n m : ℕ) :
+    ((n ^ 2 + m ^ 2 : ℕ) : ℤ) % 4 = (n : ℤ) % 2 + (m : ℤ) % 2 := by
+  simpa only [norm_sum, Zsqrtd.re, Zsqrtd.im, Nat.cast_add, Nat.cast_pow] using
+    norm_mod_four (⟨(n : ℤ), (m : ℤ)⟩ : GaussianInt)
+
+private theorem count_all_positive_imag {n m : ℕ} (hm : 0 < m) (hmOdd : m % 2 = 1)
+    (hN : ∀ p, p.Prime → p ∣ n ^ 2 + m ^ 2 → p % 4 ≠ 3) :
+    (positiveImag (n ^ 2 + m ^ 2)).card = (n ^ 2 + m ^ 2).divisors.card := by
   let N := n ^ 2 + m ^ 2
-  change N.divisors.card = 2 * (solutions n m).card
-  have hpos : N ≠ 0 := by
-    dsimp [N]
-    positivity
-  have hMI : (N : ℤ) % 4 = (n : ℤ) % 2 + (m : ℤ) % 2 := by
-    simpa only [norm_sum, Zsqrtd.re, Zsqrtd.im, N, Nat.cast_add, Nat.cast_pow] using
-      norm_mod_four (⟨(n : ℤ), (m : ℤ)⟩ : GaussianInt)
+  change (positiveImag N).card = N.divisors.card
+  have hpos : N ≠ 0 := by dsimp [N]; positivity
   have hMd : N % 4 = n % 2 + 1 := by
-    have h : N % 4 = n % 2 + m % 2 := by exact_mod_cast hMI
+    have h : N % 4 = n % 2 + m % 2 := by exact_mod_cast norm_mod_four_nat n m
     simpa only [hmOdd] using h
-  have hq := count_quadrant hm hn
-  have hs := solutions_quadrant hm hmOdd hn
-  change (oddImag N).card = 4 * (quadrant N).card at hq
-  change (solutions n m).card = (quadrant N).card at hs
+  have hposIm := count_positive_imag N
   by_cases hnEven : n % 2 = 0
   · have hmod : N % 4 = 1 := by omega
     have hcount := count_odd_orientation (N := N) (by exact_mod_cast hmod)
@@ -455,7 +555,7 @@ private theorem count_original {n m : ℕ} (hm : m ≠ 0) (hmOdd : m % 2 = 1)
     omega
   · have hmod : N % 4 = 2 := by omega
     have hOrientation := even_orientation (N := N) (by exact_mod_cast hmod)
-    rw [hOrientation] at hq
+    rw [hOrientation] at hposIm
     let k := N / 2
     have hNk : N = 2 * k := by dsimp [k]; omega
     have hkOdd : k % 2 = 1 := by dsimp [k]; omega
@@ -474,11 +574,8 @@ private theorem count_original {n m : ℕ} (hm : m ≠ 0) (hmOdd : m % 2 = 1)
     have hc := count_odd_circle hk0 (odd_prime_factors_split hkOdd hkPrime)
     have hR : (circle N).card = 4 * k.divisors.card :=
       (congrArg (fun t => (circle t).card) hNk).trans ((count_twice_circle k).trans hc)
-    have h4 : 4 * (solutions n m).card = 4 * k.divisors.card :=
-      (congrArg (4 * ·) hs).trans (hq.symm.trans hR)
-    have heq := mul_left_cancel₀ (by decide : (4 : ℕ) ≠ 0) h4
-    rw [hNk, heq]
-    exact hd
+    have hT : N.divisors.card = 2 * k.divisors.card := by rw [hNk]; exact hd
+    omega
 
 private theorem inert_dvd_coordinates {n m p : ℕ} (hp : p.Prime) (hp3 : p % 4 = 3)
     (hd : p ∣ n ^ 2 + m ^ 2) : p ∣ n ∧ p ∣ m := by
@@ -498,13 +595,94 @@ private theorem inert_dvd_coordinates {n m p : ℕ} (hp : p.Prime) (hp3 : p % 4 
     (by simpa only [Int.cast_natCast] using hz)
   exact ⟨Int.natCast_dvd_natCast.mp hx, Int.natCast_dvd_natCast.mp hy⟩
 
+/-- At every height the short odd-coordinate representations and the square
+axis give the exact discrepancy from the original divisor count. -/
+theorem divisor_count_with_omissions_of_no_common_inert {n m : ℕ}
+    (hm : 0 < m) (hmOdd : m % 2 = 1)
+    (hprime : ∀ p, p.Prime → p % 4 = 3 → ¬ (p ∣ n ∧ p ∣ m)) :
+    (n ^ 2 + m ^ 2).divisors.card + (if (n ^ 2 + m ^ 2).sqrt ^ 2 = n ^ 2 + m ^ 2 then 1 else 0) =
+      2 * ((solutions n m).card + Nat.card {uv : ℕ × ℕ //
+        uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = n ^ 2 + m ^ 2}) := by
+  let N := n ^ 2 + m ^ 2
+  have hsplit := count_all_positive_imag hm hmOdd
+    (fun p hp hd h3 => hprime p hp h3 (inert_dvd_coordinates hp h3 hd))
+  have hq := count_nonneg_real N
+  have hmod := norm_mod_four_nat n m
+  have hmOdd' : (m : ℤ) % 2 = 1 := by exact_mod_cast hmOdd
+  have haxis := count_axis (N := N) (by dsimp [N]; positivity) (by
+    change ((n ^ 2 + m ^ 2 : ℕ) : ℤ) % 4 ≠ 0
+    omega)
+  have hpart : (clippedQuadrant n m).card + (omittedQuadrant n m).card = (quadrant N).card := by
+    simpa only [clippedQuadrant, omittedQuadrant, not_le, N] using
+      card_filter_add_card_filter_not (s := quadrant N) (fun z => (m : ℤ) ≤ z.im)
+  have hclip := solutions_clipped_quadrant (n := n) hm hmOdd
+  have homit := omitted_quadrant_card n m
+  change (positiveImag N).card = N.divisors.card at hsplit
+  change N.divisors.card + (if N.sqrt ^ 2 = N then 1 else 0) =
+    2 * ((solutions n m).card + Nat.card {uv : ℕ × ℕ //
+      uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = N})
+  rw [← homit]
+  omega
+
+/-- The original identity can fail only via a square norm or a short odd
+coordinate. Each of the two conditions is sufficient for failure. -/
+theorem divisor_count_failure_iff {n m : ℕ} (hm : 0 < m) (hmOdd : m % 2 = 1)
+    (hprime : ∀ p, p.Prime → p % 4 = 3 → ¬ (p ∣ n ∧ p ∣ m)) :
+    (n ^ 2 + m ^ 2).divisors.card ≠ 2 * (solutions n m).card ↔
+      (n ^ 2 + m ^ 2).sqrt ^ 2 = n ^ 2 + m ^ 2 ∨
+        ∃ u v : ℕ, v < m ∧ v % 2 = 1 ∧ u ^ 2 + v ^ 2 = n ^ 2 + m ^ 2 := by
+  let T := {uv : ℕ × ℕ // uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = n ^ 2 + m ^ 2}
+  have hf : Finite T := Finite.of_equiv _ (omitted_quadrant_equiv n m)
+  have hne : Nat.card T ≠ 0 ↔
+      ∃ u v : ℕ, v < m ∧ v % 2 = 1 ∧ u ^ 2 + v ^ 2 = n ^ 2 + m ^ 2 := by
+    rw [Nat.card_ne_zero]
+    exact ⟨fun ⟨⟨⟨(u, v), hw⟩⟩, _⟩ => ⟨u, v, hw⟩,
+      fun ⟨u, v, hw⟩ => ⟨⟨⟨(u, v), hw⟩⟩, hf⟩⟩
+  have he := divisor_count_with_omissions_of_no_common_inert hm hmOdd hprime
+  change (n ^ 2 + m ^ 2).divisors.card +
+      (if (n ^ 2 + m ^ 2).sqrt ^ 2 = n ^ 2 + m ^ 2 then 1 else 0) =
+    2 * ((solutions n m).card + Nat.card T) at he
+  rw [← hne]
+  split_ifs at he with hs
+  · exact ⟨fun _ => Or.inl hs, fun _ => by omega⟩
+  · exact ⟨fun h => Or.inr (by omega), fun h => by rcases h with h | h <;> omega⟩
+
 /-- For odd `m`, it suffices that `n` and `m` have no common prime congruent to `3` modulo `4`. -/
 theorem divisor_count_eq_twice_solutions_of_no_common_inert {n m : ℕ}
     (hm : 0 < m) (hmOdd : m % 2 = 1)
     (hprime : ∀ p, p.Prime → p % 4 = 3 → ¬ (p ∣ n ∧ p ∣ m))
     (hn : m ^ 2 / 2 < n) :
-    (n ^ 2 + m ^ 2).divisors.card = 2 * (solutions n m).card :=
-  count_original hm.ne' hmOdd (fun p hp hd h3 => hprime p hp h3 (inert_dvd_coordinates hp h3 hd)) hn
+    (n ^ 2 + m ^ 2).divisors.card = 2 * (solutions n m).card := by
+  let N := n ^ 2 + m ^ 2
+  have haxis : N.sqrt ^ 2 ≠ N := by
+    intro he
+    let z : GaussianInt := ⟨0, (N.sqrt : ℤ)⟩
+    have hz : z.norm = (N : ℤ) := by simpa [z, norm_sum] using (by exact_mod_cast he :
+      (N.sqrt : ℤ) ^ 2 = (N : ℤ))
+    exact (coord_bounds hm.ne' hn hz).2 rfl
+  have hempty : IsEmpty {uv : ℕ × ℕ //
+      uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = N} := by
+    refine ⟨fun uv => ?_⟩
+    let z : GaussianInt := ⟨uv.1.1, uv.1.2⟩
+    have hz : z.norm = (N : ℤ) := by simpa [z, norm_sum] using (by exact_mod_cast uv.2.2.2 :
+      (uv.1.1 : ℤ) ^ 2 + (uv.1.2 : ℤ) ^ 2 = (N : ℤ))
+    have hx := (coord_bounds hm.ne' hn hz).1.1
+    have hu : (uv.1.1 : ℤ) ≤ n := by simpa [z, abs_of_nonneg (Int.natCast_nonneg _)] using hx
+    have hu' : uv.1.1 ^ 2 ≤ n ^ 2 := by
+      have huNat : uv.1.1 ≤ n := by exact_mod_cast hu
+      exact pow_le_pow_left₀ (Nat.zero_le _) huNat _
+    have hv : uv.1.2 ^ 2 < m ^ 2 := (sq_lt_sq₀ (Nat.zero_le _) (Nat.zero_le _)).mpr uv.2.1
+    have he := uv.2.2.2
+    dsimp [N] at he
+    omega
+  have h := divisor_count_with_omissions_of_no_common_inert hm hmOdd hprime
+  change N.divisors.card + (if N.sqrt ^ 2 = N then 1 else 0) =
+    2 * ((solutions n m).card + Nat.card {uv : ℕ × ℕ //
+      uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = N}) at h
+  have hzero : Nat.card {uv : ℕ × ℕ //
+      uv.2 < m ∧ uv.2 % 2 = 1 ∧ uv.1 ^ 2 + uv.2 ^ 2 = N} = 0 := @Nat.card_of_isEmpty _ hempty
+  simp only [haxis, ↓reduceIte, hzero, Nat.add_zero] at h
+  exact h
 
 /-- The divisor identity conjectured in MathOverflow question 516332. -/
 theorem divisor_count_eq_twice_solutions {n m : ℕ} (hm : 0 < m)
