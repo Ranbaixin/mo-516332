@@ -1,0 +1,86 @@
+version: "v0.4"
+project:
+  name: "Divisor counts and a shifted square representation"
+  description: >-
+    The number of positive divisors of n²+m² is twice the number of nonnegative
+    solutions of n²−4y(y+m)=x² for n>⌊m²/2⌋ and positive odd m when n and m
+    share no prime congruent to 3 modulo 4. This includes the original
+    MathOverflow conjecture, which restricts the prime factors of m to
+    1 modulo 4. The proof counts Gaussian norm fibers and uses the parity
+    of the coordinates to identify the two representation counts.
+  authors:
+    - "Ranbaixin"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Ranbaixin"
+classification:
+  arxiv: ["math.NT"]
+  msc2020: ["11A25", "11E25"]
+sources:
+  - title: "Divisor counts and a shifted square representation"
+    type: "original-proof"
+    relationship: "other"
+    note: "This development presents its proof of the count and the extension to the no-common-prime hypothesis."
+  - title: "Number of divisors of n²+m² from number of solutions to n²−4y(y+m)=x²"
+    type: "web post"
+    relationship: "other"
+    location: "https://mathoverflow.net/questions/516332/number-of-divisors-of-n2-m2-from-number-of-solutions-to-n2-4yym-x2"
+    contributors:
+      - name: "user600777"
+        role: "problem proposer"
+    note: "Source of the original conjecture."
+  - title: "MathOverflow answer 516333"
+    type: "web post"
+    relationship: "background"
+    location: "https://mathoverflow.net/questions/516332/number-of-divisors-of-n2-m2-from-number-of-solutions-to-n2-4yym-x2/516333"
+    contributors:
+      - name: "that is"
+        role: "author of the completing-the-square suggestion"
+    note: "Suggests completing the square and using Gaussian integer factorization."
+  - title: "The number of representations of a number by various forms"
+    type: "article"
+    relationship: "background"
+    authors: ["Michael D. Hirschhorn"]
+    location: "https://web.maths.unsw.edu.au/~mikeh/webpapers/paper122.pdf"
+    note: "Records Jacobi's classical signed two-square count. The Lean proof derives the needed norm-fiber count in this development."
+related_formalizations: []
+status:
+  scope: >-
+    Both selected theorems count all nonnegative integer solutions. The
+    general exact formula and the boundary calculation in the informal
+    note are outside the selected formal statements.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+automation:
+  methods:
+    - method: "agent"
+      models: ["OpenAI GPT-6 family"]
+      framework: "OpenAI Codex"
+      tool_setup: "Lean 4, Mathlib, independent leanchecker replay, and exact arithmetic checks"
+      cost:
+        spend_usd: "not tracked"
+        hardware: "local x86-64 Linux server"
+      prompting_notes: "Directed novelty review, complete mathematical proof, kernel verification, and Palomar packaging."
+  spend_usd: "not tracked"
+  notes: "Codex developed the derivation, Lean proof, and verification tooling under the maintainer's direction. The exact served model variant was not recorded."
+fidelity:
+  divergences: "The original statement is preserved. The second declaration is a separate strengthening on odd m."
+review:
+  status: "self-assessed"
+  reviewers: []
+  notes: "The original mathematical statement was checked against the source. Independent Lean kernel replay was performed locally. No human peer review is claimed."
+alignment:
+  namespace: "Mo516332"
+  statements:
+    - source: "MathOverflow 516332"
+      lean: "Mo516332.original_integer_pairs"
+      module: "Solution"
+      status: "proved"
+      note: "The cardinality ranges over all nonnegative integer pairs."
+    - source: "The no-common-prime extension in this development"
+      lean: "Mo516332.integer_pairs_of_no_common_inert"
+      module: "Solution"
+      status: "proved"
+      note: "Only oddness and the absence of a common 3 modulo 4 prime are imposed on the two inputs."
+acknowledgements: "Mathlib and Lean; user600777 for the original question; that is for the completing-the-square suggestion; Codex for the derivation and formalization."

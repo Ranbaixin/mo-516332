@@ -1,0 +1,9 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mo516332.original_integer_pairs",
+    "Mo516332.integer_pairs_of_no_common_inert"
+  ],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}
